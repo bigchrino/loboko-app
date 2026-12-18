@@ -10,6 +10,7 @@ import {
   useState,
 } from 'react';
 import { supabase } from '@/lib/supabase';
+import { useRecetteCalls } from './useRecetteCalls';
 import { useAuth } from '@/contexts/AuthContext';
 const CallModal = lazy(() => import('@/components/CallModal'));
 import { encodePayload } from '@/lib/message-format';
@@ -75,7 +76,30 @@ const personalChannelName = (userId: string) => `user:${userId}`;
 const randomCallId = () =>
   `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
+const useProtectedRecette = import.meta.env.VITE_RECETTE_CALLS_ENABLED === 'true' &&
+  import.meta.env.VITE_SUPABASE_URL === 'https://uchyjvkcinlyzzwannws.supabase.co';
+
 export function CallProvider({ children }: { children: ReactNode }) {
+  if (useProtectedRecette) return <RecetteCallProvider>{children}</RecetteCallProvider>;
+  return <LegacyCallProvider>{children}</LegacyCallProvider>;
+}
+
+function RecetteCallProvider({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
+  return <RecetteCallSession key={user?.id ?? ''} owner={user?.id ?? ''}>
+    {children}
+  </RecetteCallSession>;
+}
+
+function RecetteCallSession({ children, owner }: { children: ReactNode; owner: string }) {
+  const { startCall, inCall, overlay } = useRecetteCalls(owner);
+  return <CallContext.Provider value={{ startCall, inCall }}>
+    {children}
+    {overlay}
+  </CallContext.Provider>;
+}
+
+function LegacyCallProvider({ children }: { children: ReactNode }) {
   const { user, profile } = useAuth();
   const myId = user?.id || '';
   const myName =
